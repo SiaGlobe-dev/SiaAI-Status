@@ -5,7 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
-using SiaAIStatus.Models;
+using SiaGlobe.UI.Kit;
+using SiaGlobe.UI.Kit.Theming;
 using SiaAIStatus.Services;
 
 namespace SiaAIStatus;
@@ -72,7 +73,6 @@ public sealed class StatusToast : Window
         Content = _card;
 
         ApplyTheme();
-        ThemeManager.ThemeApplied += OnThemeApplied;
 
         _slide.Tick += (_, _) => SlideStep();
         _hide.Tick += (_, _) =>
@@ -91,10 +91,11 @@ public sealed class StatusToast : Window
     /// <summary>Оформление плашки следует действующей теме, включая её геометрию и шрифт.</summary>
     private void ApplyTheme()
     {
-        var theme = ThemeManager.Current;
+        var theme = SiaThemeRuntime.Current;
         // Тост — тоже часть интерфейса: его текст следует той же базе FontSize/20.
-        _status.FontSize = UiTypography.Px(24);
-        _channel.FontSize = UiTypography.Px(18);
+        double scale = Math.Clamp((SiaUiBootstrap.Current?.State.FontSize ?? 20) / 20.0, 0.7, 1.7);
+        _status.FontSize = 24 * scale;
+        _channel.FontSize = 18 * scale;
         var semantic = _working ? theme.Green : theme.Alarm;
         var border = Parse(semantic, _working ? "#22C55E" : "#EF4444");
         _status.Foreground = new SolidColorBrush(border);
@@ -115,7 +116,8 @@ public sealed class StatusToast : Window
         catch { }
     }
 
-    private void OnThemeApplied(ThemePalette palette) => ApplyTheme();
+    /// <summary>Ядро сменило тему/шрифт — обновить оформление уже созданной плашки.</summary>
+    public void RefreshTheme() => ApplyTheme();
 
     /// <summary>Показать однострочную плашку: состояние слева, провайдер и модель справа.
     /// Подробности, если они есть, остаются в подсказке и не раздувают окно.</summary>

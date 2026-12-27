@@ -33,18 +33,13 @@ The source window has a **"Message text"** field. The **"Send message"** button 
 
 The receiver gets the text (`message`) and shows it as a separate card **"Message from source"**, as a toast and as a journal line — even when the source is currently "Not working". The toast text wraps onto two lines.
 
-## Appearance — following the SiaPLC-Flasher standard
+## Appearance — SiaGlobe.UI.Standard on SiaGlobe.UI.Kit
 
-- **XAML windows**: `Views/MainWindow.axaml` and `Views/SettingsWindow.axaml`; the main window and a separate non-modal settings window.
-- **Themes** — from `themes/*.json`: **LUMA-1**, **VECTRA-9**, **KIBER-7**; switched in the header and saved in the config.
-- **Language** — from `lang/*.json` (`ru`, `en`, `zh`). Button labels, fields, tooltips and statuses are taken by key through `Localization` / `loc:Loc.*`; there are no button captions in XAML or code. New strings are added to all three language files.
-- **Header**: logo, RU/EN/ZH language switch, themes, the "Addresses hidden/visible" button, update check through `SiaUpdater.exe`, settings gear and window buttons.
-- **Settings window**: "General", "Display" (text size, scale), "Tray and window", "About and developer". With Hide addresses and names on, config and log paths plus the API address are masked with dots; turning it off reveals them in full. The window height follows the interface scale: at 80 % it opens compactly around its content without a stretched empty bottom, and at larger scales it is limited by the monitor working area.
-- **Same as SiaVolumeControl**: "Display" is one full-width card with both sliders side by side in equal columns; "Tray and window" is a separate full-width card below it with two checkboxes side by side in equal columns. Sliders use `Slider.aged`: one flat track in `slider_track` with no fill up to the thumb, thickness `slider_track_thickness` (LUMA-1 14 px, VECTRA-9 8 px, KIBER-7 16 px), accent thumb `slider_thumb_size` (26 / 20 / 28 px) with a 2 px panel-colour border and radius from `button_radius`.
-- The source parameters Interval, Name of this place, Message text and Notification delay sit in one horizontal full-width row: short numeric fields are compact while the message and slider take most of the width. The delay uses the canonical `Slider.aged`: a flat `FlSliderTrackBrush` track without colour fill or tick marks, an accent thumb with a 2 px panel-colour border, and the value above the track on the right in accent bold text.
-- **Cards** `ThemeCard`, background grid, footer with showcase link and version.
-
-Settings are stored in `config.json` next to the exe (not included in the repository: it contains addresses and machine names of a particular machine).
+- **Main window** — `MainWindow : SiaShellWindow` with a declarative `ui.manifest.json` embedded in the exe. The header, logo, RU/EN/ZH languages, four themes **LUMA-1, VECTRA-9, KIBER-7, QUBIT-11**, update and settings buttons, window buttons, frame, scaling and canonical footer belong to the core. The program has no local styles, themes or copies of shell windows.
+- **Body** uses core controls: `SiaThemeCard`, `primary`/`ghost` buttons, `Slider.aged`, themed `CheckBox`. The source workspace keeps status, program/model badge, test-message card, role selector, receiver address table, interval, place name, message text, notification delay, send/ping/save actions, firewall and journal. The receiver role shows source address and trusted network.
+- **Privacy** is the core `privacy` option in settings. The status-card toggle uses canonical **ICON-004-1** (addresses hidden) ↔ **ICON-004-2** (shown); addresses, names and ports are masked in fields and journal while hidden.
+- **System settings** — `SiaSettingsWindow` from the gear: General, Display, Tray, About. Font size, 80–140 % zoom, tray, startup window and privacy are stored by the core in canonical `ui.json` (`sia.ui.state/1`); legacy values are migrated on the first launch.
+- Domain connection settings remain in `config.json` next to the exe (not included in the repository: it contains machine-specific addresses and names).
 
 ## Network and API
 
@@ -57,7 +52,7 @@ Default port — **48850**. Local HTTP API:
 - `POST /api/window` — show the window;
 - `GET /api/agents` — raw activity plugin data.
 
-Local operations require a token from `%LOCALAPPDATA%\SiaGlobe\SiaAI-Status\api.token`. Web addresses and names are hidden with asterisks by default.
+Local operations require a token from `%LOCALAPPDATA%\SiaGlobe\SiaAI-Status\api.token`; if a service launch cannot access that profile, `api.token` is created next to the exe and the second copy looks for the same file. Web addresses and names are hidden with asterisks by default.
 
 ## DeepSeek dependency
 
@@ -65,13 +60,13 @@ The enabled DeepSeek Harness plugin **`@local/dsh-activity-api`** is required �
 
 ## Build and license
 
-The program is released only through **SiaPublish**. The file `build.json` is the internal SiaGlobe build contract and **is not included in the repository** (excluded by `.gitignore`); the archive `SiaAI-Status-<version>-release_*.zip` contains `SiaAI-Status.exe`, `SiaUpdater.exe`, native libraries, `themes/` and `lang/`.
+The program is released only through **SiaPublish**. The file `build.json` is the internal SiaGlobe build contract and **is not included in the repository** (excluded by `.gitignore`); the archive `SiaAI-Status-<version>-release_*.zip` contains `SiaAI-Status.exe`, `SiaUpdater.exe`, native libraries and `lang/`. Themes and styles are embedded in `SiaGlobe.UI.Kit`; the `themes/` folder is no longer shipped.
 
-Running requires **.NET 10 Desktop Runtime (x64)** — the build is not self-contained. The installed archive already contains `themes/` and `lang/`; `config.json` and `build.json` are not part of the repository or archive.
+Running requires **.NET 10 Desktop Runtime (x64)** — the build is not self-contained. The installed archive contains `lang/`; `config.json`, `ui.json` and `build.json` are not part of the repository or archive.
 
-### Typography driven by the settings base font
+### Typography and scale
 
-The main window and settings window contain no hardcoded tiny `FontSize` values: every size is a `FlFont*` dynamic resource recalculated from the base font chosen in settings as **K = FontSize / 20**. At the 20 px base, body text is 20 px, inputs and buttons 18 px, dark captions 16 px, the log 18 px and the large status 42 px. At 24 px the entire hierarchy grows by exactly 1.2; at 18 px by 0.9. The status toast uses the same tokens. Interface Zoom controls window geometry only and never multiplies fonts a second time. Explanatory text under card headings uses saturated `FlTextBrush`, not muted grey.
+`SiaUiRuntime` owns font roles and Zoom; body controls registered through `Fonts` receive `SiaGlobe.UI.Kit` roles. When the base font or scale changes, the core reflows the entire form including the address table and journal. The status toast takes its theme and base font from the active core state. System preferences live in `ui.json`, domain preferences in `config.json`.
 
 License — [MIT](LICENSE). Author — Elena Me, SiaGlobe.
 

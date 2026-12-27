@@ -376,10 +376,11 @@ public sealed class StatusService
         return list;
     }
 
-    /// Отправить весть. Включённые строки таблицы адресов — независимые получатели:
-    /// шлём на каждую, кто ответил; если ни один не ответил, пробуем запасные
-    /// известные адреса (внешний, который сам забирал статус, найденный в сети).
-    /// Для одиночного старого адреса поведение прежнее.
+    /// Отправить весть. Включённые строки таблицы адресов и внешний адрес, который
+    /// приёмник сам сообщил источнику, — независимые получатели: шлём на каждый.
+    /// Внешний дом нельзя терять только потому, что другой включённый адрес ответил.
+    /// Если ни один из них не ответил, пробуем адрес, который сам забирал статус,
+    /// и найденный в сети. Одинаковые нормализованные адреса не дублируются.
     private string SendToKnownPeer(string machine, string state, string note, string message, bool test, bool minor, out string target, string provider, string model, string programId, string programLabel)
     {
         AppConfig cfg;
@@ -394,6 +395,12 @@ public sealed class StatusService
                 if (url.Length > 0 && !manual.Exists(x => string.Equals(x, url, StringComparison.OrdinalIgnoreCase)))
                     manual.Add(url);
             }
+
+            // Внешний адрес «Дома» — полноценный получатель, а не только аварийный
+            // запасной. Иначе ответ локального адреса навсегда скрывал публичный дом.
+            var external = NetScan.Normalize(cfg.ReceiverExternal.Trim(), cfg.Port);
+            if (external.Length > 0 && !manual.Exists(x => string.Equals(x, external, StringComparison.OrdinalIgnoreCase)))
+                manual.Add(external);
         }
         var candidates = PeerCandidates();
         target = candidates.Count > 0 ? candidates[0] : "";
@@ -405,12 +412,14 @@ public sealed class StatusService
             var delivered = new List<string>();
             var accepted = new List<string>();
             var anyAutoProbe = false;
+            var failures = new List<string>();
             foreach (var url in manual)
             {
                 var result = Send(url, cfg.Port, machine, state, note, message, test, minor, provider, model, programId, programLabel);
                 if (!result.StartsWith("ok", StringComparison.Ordinal))
                 {
                     last = result;
+                    failures.Add(url.Replace("http://", "") + " — " + result);
                     continue;
                 }
 
@@ -425,6 +434,15 @@ public sealed class StatusService
             }
             if (delivered.Count > 0)
             {
+                if (failures.Count > 0)
+                    Program.Log("источник: весть доставлена не на все адреса; не дошло: " + string.Join("; ", failures));
+
+                // Два адреса могут вести на один и тот же приёмник с именем «Дом».
+                // В сводке для журнала не повторяем имя принявшего.
+                for (int i = accepted.Count - 1; i >= 0; i--)
+                    if (accepted.FindIndex(x => string.Equals(x, accepted[i], StringComparison.OrdinalIgnoreCase)) != i)
+                        accepted.RemoveAt(i);
+
                 target = string.Join(", ", delivered);
                 return "ok" + (accepted.Count > 0 ? ":" + string.Join(", ", accepted) : "") +
                        (anyAutoProbe ? AutoProbeMarker : "");
@@ -433,7 +451,7 @@ public sealed class StatusService
 
         foreach (var url in candidates)
         {
-            // Включённые адреса таблицы уже пробовали выше — не дублируем попытку.
+            // Включённые адреса таблицы и внешний адрес уже пробовали выше — не дублируем попытку.
             if (manual.Exists(x => string.Equals(x, url, StringComparison.OrdinalIgnoreCase))) continue;
             last = Send(url, cfg.Port, machine, state, note, message, test, minor, provider, model, programId, programLabel);
             if (last.StartsWith("ok", StringComparison.Ordinal))
@@ -443,6 +461,7 @@ public sealed class StatusService
             }
         }
 
+        Program.Log("источник: весть не доставлена — " + last);
         return last;
     }
 

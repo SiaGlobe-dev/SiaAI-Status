@@ -1,5 +1,6 @@
 /* MIT License · Copyright (c) 2026 Elena Me, SiaGlobe, SiaPLC. Source: http://siaplc.ru · Part of SIA GLOBE Ecosystem. · MANIFEST-CODE-MIT */
 using System;
+using SiaGlobe.UI.Kit.Theming;
 
 namespace SiaAIStatus.Services;
 
@@ -79,12 +80,12 @@ public static class AgentChannel
     public static ChannelBadgeView Badge(string? state, string? provider, string? model, string? programId = null, string? programLabel = null)
     {
         var kind = Kind(state, provider, model);
-        var theme = ThemeManager.Current;
+        var theme = SiaThemeRuntime.Current;
         var (bg, fg) = kind switch
         {
-            AgentChannelKind.Local => (theme.ChannelLocalBg, theme.ChannelLocalFg),
-            AgentChannelKind.Paid => (theme.ChannelPaidBg, theme.ChannelPaidFg),
-            _ => (theme.ChannelIdleBg, theme.ChannelIdleFg)
+            AgentChannelKind.Local => (theme.GreenSoft, theme.Green),
+            AgentChannelKind.Paid => (theme.AccentSoft, theme.Accent),
+            _ => (theme.PanelAlt, theme.Text)
         };
         if (string.IsNullOrWhiteSpace(bg)) bg = theme.PanelAlt;
         if (string.IsNullOrWhiteSpace(fg)) fg = theme.Text;

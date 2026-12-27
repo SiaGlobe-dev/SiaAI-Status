@@ -26,9 +26,35 @@ public static class ApiServer
     private static Action? _show;
     private static int _port;
 
-    public static string TokenPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "SiaGlobe", "SiaAI-Status", "api.token");
+    private static string _tokenPathOverride = "";
+
+    /// <summary>
+    /// Обычно токен лежит в LocalAppData пользователя. Если процесс запущен службой
+    /// с чужим профилем или запись туда недоступна, используем api.token рядом с exe;
+    /// вторая копия проверяет оба места, поэтому находит тот же токен.
+    /// </summary>
+    public static string TokenPath
+    {
+        get
+        {
+            if (_tokenPathOverride.Length > 0) return _tokenPathOverride;
+            string preferred = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "SiaGlobe", "SiaAI-Status", "api.token");
+            try
+            {
+                if (File.Exists(preferred) && File.ReadAllText(preferred).Trim().Length >= 16) return preferred;
+            }
+            catch { }
+            string fallback = Path.Combine(AppContext.BaseDirectory, "api.token");
+            try
+            {
+                if (File.Exists(fallback) && File.ReadAllText(fallback).Trim().Length >= 16) return fallback;
+            }
+            catch { }
+            return preferred;
+        }
+    }
 
     /// Запуск сервера. Порт — из config.json, токен — в LOCALAPPDATA.
     public static void Start(int port, Action show)
@@ -44,23 +70,43 @@ public static class ApiServer
     {
         try
         {
-            var dir = Path.GetDirectoryName(TokenPath)!;
+            string path = TokenPath;
+            var dir = Path.GetDirectoryName(path)!;
             Directory.CreateDirectory(dir);
 
-            if (File.Exists(TokenPath))
+            if (File.Exists(path))
             {
-                var old = File.ReadAllText(TokenPath).Trim();
+                var old = File.ReadAllText(path).Trim();
                 if (old.Length >= 16) return old;
             }
 
             var token = Guid.NewGuid().ToString("N");
-            File.WriteAllText(TokenPath, token);
+            File.WriteAllText(path, token);
             return token;
         }
         catch (Exception ex)
         {
-            Program.Log("токен: " + ex.Message);
-            return "";
+            // Служба могла передать служебный профиль: боевой запасной путь —
+            // рядом с программой, туда же смотрит вторая копия через TokenPath.
+            try
+            {
+                string fallback = Path.Combine(AppContext.BaseDirectory, "api.token");
+                _tokenPathOverride = fallback;
+                if (File.Exists(fallback))
+                {
+                    var old = File.ReadAllText(fallback).Trim();
+                    if (old.Length >= 16) return old;
+                }
+                var token = Guid.NewGuid().ToString("N");
+                File.WriteAllText(fallback, token);
+                Program.Log("токен: LocalAppData недоступен, создан рядом с программой: " + fallback);
+                return token;
+            }
+            catch (Exception fallbackError)
+            {
+                Program.Log("токен: " + ex.Message + " / запасной путь: " + fallbackError.Message);
+                return "";
+            }
         }
     }
 
@@ -341,6 +387,34 @@ public static class ApiServer
 
                 code = 405;
                 return "{\"ok\":false,\"error\":\"метод не поддержан\"}";
+
+            // Снимок собственного окна для локальной приёмки (RenderTargetBitmap).
+            // Только этот ПК и только с токеном; файл пишется в screenshots рядом с exe.
+            case "/api/screenshot":
+                if (!local || !TokenOk(query, method, body, headerToken))
+                {
+                    code = 403;
+                    return "{\"ok\":false,\"error\":\"нужен локальный токен\"}";
+                }
+                if (Avalonia.Application.Current is SiaAIStatus.App screenshotApp)
+                    return Avalonia.Threading.Dispatcher.UIThread.Invoke(
+                        () => screenshotApp.CaptureScreenshot(query.Contains("window=settings") ? "settings" : "main"));
+                return "{\"ok\":false,\"error\":\"нет приложения\"}";
+
+            // Служебный сдвиг прикладного тела для локальной приёмки длинной формы.
+            case "/api/scroll-body":
+                if (!local || !TokenOk(query, method, body, headerToken))
+                {
+                    code = 403;
+                    return "{\"ok\":false,\"error\":\"нужен локальный токен\"}";
+                }
+                {
+                    string rawY = query.Contains("y=") ? query[(query.IndexOf("y=", StringComparison.Ordinal) + 2)..].Split('&')[0] : "0";
+                    if (!double.TryParse(rawY, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double y)) y = 0;
+                    if (Avalonia.Application.Current is SiaAIStatus.App scrollApp)
+                        return Avalonia.Threading.Dispatcher.UIThread.Invoke(() => scrollApp.ScrollBodyTo(y));
+                    return "{\"ok\":false,\"error\":\"нет приложения\"}";
+                }
 
             default:
                 code = 404;

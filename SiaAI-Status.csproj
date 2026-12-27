@@ -11,7 +11,7 @@
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AvaloniaNameGeneratorIsEnabled>true</AvaloniaNameGeneratorIsEnabled>
+    <AvaloniaNameGeneratorIsEnabled>false</AvaloniaNameGeneratorIsEnabled>
     <InvariantGlobalization>false</InvariantGlobalization>
     <AssemblyName>SiaAI-Status</AssemblyName>
     <RootNamespace>SiaAIStatus</RootNamespace>
@@ -21,9 +21,9 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-    <Version>0.1.85</Version>
-    <FileVersion>0.1.85</FileVersion>
-    <AssemblyVersion>0.1.85</AssemblyVersion>
+    <Version>0.1.90</Version>
+    <FileVersion>0.1.90</FileVersion>
+    <AssemblyVersion>0.1.90</AssemblyVersion>
     <Company>SiaGlobe</Company>
   </PropertyGroup>
 
@@ -32,6 +32,14 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
     <PackageReference Include="Avalonia.Controls.ColorPicker" Version="12.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\SiaKitsLab\Kits\SiaGlobe.UI.Kit\SiaGlobe.UI.Kit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="ui.manifest.json" />
   </ItemGroup>
 
 </Project>

@@ -26,6 +26,9 @@ SiaAI-Status_zip/
 
 # Internal SiaGlobe build contract — must never be published on GitHub
 build.json
+Directory.Build.props
+lang_SiaUpdater/.embedded-version
+*.lnk
 
 # Local program data and logs (contain real addresses and machine names)
 config.json
@@ -43,6 +46,7 @@ log/
 # Secrets and local configuration that must not reach GitHub
 appsettings*.json
 secrets.json
+api.token
 .env
 .env.*
 *.pem
