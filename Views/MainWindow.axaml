@@ -118,7 +118,7 @@
       <Setter Property="CornerRadius" Value="{DynamicResource FlButtonRadius}"/>
       <Setter Property="Padding" Value="12,6"/>
       <Setter Property="FontSize" Value="{DynamicResource FlFontHeaderSub}"/>
-      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="Button.headerTab:pointerover /template/ ContentPresenter">
@@ -140,7 +140,7 @@
       <Setter Property="CornerRadius" Value="{DynamicResource FlButtonRadius}"/>
       <Setter Property="Padding" Value="9,5"/>
       <Setter Property="FontSize" Value="{DynamicResource FlFontHeaderSub}"/>
-      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontWeight" Value="Normal"/>
       <Setter Property="MinHeight" Value="30"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
