@@ -692,8 +692,8 @@ public sealed class MainWindow : SiaShellWindow
 
     private void OnHideIpClick(object? sender, RoutedEventArgs e)
     {
-        bool hidden = StatusService.Current.Config.HideIp;
-        _runtime.SetOptionValue("privacy", JsonValue.Create(!hidden));
+        bool shown = _runtime.GetOptionValue("showSensitive") is JsonValue value && value.TryGetValue<bool>(out bool current) && current;
+        _runtime.SetOptionValue("showSensitive", JsonValue.Create(!shown));
     }
 
     public void RefreshHideIp()

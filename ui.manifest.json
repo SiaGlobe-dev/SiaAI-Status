@@ -36,11 +36,11 @@
       "items": [
         {
           "kind": "checkbox",
-          "id": "privacy",
+          "id": "showSensitive",
           "labelKey": "settings.hide_ip",
-          "descriptionKey": "header.hide_ip_tip_off",
-          "default": true,
-          "adapter": "privacy"
+          "descriptionKey": "header.hide_ip_tip_on",
+          "default": false,
+          "adapter": "showSensitive"
         }
       ]
     }

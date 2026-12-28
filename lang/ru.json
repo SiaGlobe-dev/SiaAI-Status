@@ -425,7 +425,7 @@
     "settings.api": "АДРЕС API",
     "settings.update_note": "Обновление проверяется через SiaUpdater.exe рядом с программой.",
     "settings.update_started": "Проверка обновления запущена…",
-    "settings.hide_ip": "Скрывать адреса и имена (звёздочками)",
+    "settings.hide_ip": "Показывать адреса и имена",
     "settings.font_hint": "Меняет масштаб всего содержимого окна.",
     "settings.zoom_hint2": "Масштаб интерфейса: 80–140 %.",
     "settings.about_text": "SiaAI-Status следит за DeepSeek через плагин активности DeepSeek Harness и передаёт по сети одно из двух состояний: «Работает» или «Не работает».",

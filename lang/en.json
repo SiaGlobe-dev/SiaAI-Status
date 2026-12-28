@@ -425,7 +425,7 @@
     "settings.api": "API ADDRESS",
     "settings.update_note": "Updates are checked through SiaUpdater.exe next to the program.",
     "settings.update_started": "Update check started…",
-    "settings.hide_ip": "Hide addresses and names (with asterisks)",
+    "settings.hide_ip": "Show addresses and names",
     "settings.font_hint": "Scales all content of the window.",
     "settings.zoom_hint2": "Interface scale: 80–140 %.",
     "settings.about_text": "SiaAI-Status watches DeepSeek through the DeepSeek Harness activity plugin and sends one of two states over the network: Working or Not working.",

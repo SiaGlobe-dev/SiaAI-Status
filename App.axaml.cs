@@ -138,7 +138,10 @@ public partial class App : Application
         runtime.SetZoom(cfg.Zoom);
         runtime.SetStartInTray(cfg.StartInTray);
         runtime.SetOpenMaximized(cfg.OpenMaximized);
-        runtime.SetOptionValue("privacy", JsonValue.Create(cfg.HideIp));
+        // Старая privacy имела обратный смысл (true = скрыто). Каноническая положительная опция:
+        // showSensitive=false по умолчанию — скрыто, true — пользователь разрешил показ.
+        runtime.State.Options.Remove("privacy");
+        runtime.SetOptionValue("showSensitive", JsonValue.Create(!cfg.HideIp));
     }
 
     /// <summary>Оформление меняется только через ядро; доменный config.json получает его копию для API/совместимости.</summary>
@@ -156,10 +159,11 @@ public partial class App : Application
         if (Math.Abs(cfg.Zoom - state.Zoom) > 0.0001) { cfg.Zoom = state.Zoom; changed = true; }
         if (cfg.StartInTray != state.StartInTray) { cfg.StartInTray = state.StartInTray; changed = true; }
         if (cfg.OpenMaximized != state.OpenMaximized) { cfg.OpenMaximized = state.OpenMaximized; changed = true; }
-        var privacy = _runtime.GetOptionValue("privacy");
-        if (privacy is JsonValue value && value.TryGetValue<bool>(out bool hidden) && cfg.HideIp != hidden)
+        var privacy = _runtime.GetOptionValue("showSensitive");
+        if (privacy is JsonValue value && value.TryGetValue<bool>(out bool shown) && cfg.HideIp == shown)
         {
-            cfg.HideIp = hidden;
+            // Внутренний HideIp — обратная величина к публичному смыслу showSensitive.
+            cfg.HideIp = !shown;
             changed = true;
         }
         if (changed) cfg.Save();
@@ -183,14 +187,14 @@ public partial class App : Application
         double zoom = cfg.Zoom;
         bool startInTray = cfg.StartInTray;
         bool openMaximized = cfg.OpenMaximized;
-        bool privacy = cfg.HideIp;
+        bool showSensitive = !cfg.HideIp;
         _runtime.SetTheme(theme);
         _runtime.SetLanguage(language);
         _runtime.SetBaseFontSize(fontSize);
         _runtime.SetZoom(zoom);
         _runtime.SetStartInTray(startInTray);
         _runtime.SetOpenMaximized(openMaximized);
-        _runtime.SetOptionValue("privacy", JsonValue.Create(privacy));
+        _runtime.SetOptionValue("showSensitive", JsonValue.Create(showSensitive));
         _runtime.ApplyToApplication();
         _window?.RefreshHideIp();
     }

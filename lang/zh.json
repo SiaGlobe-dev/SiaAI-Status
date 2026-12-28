@@ -425,7 +425,7 @@
     "settings.api": "API 地址",
     "settings.update_note": "更新通过程序旁的 SiaUpdater.exe 检查。",
     "settings.update_started": "已开始检查更新…",
-    "settings.hide_ip": "隐藏地址与名称（用星号）",
+    "settings.hide_ip": "显示地址与名称",
     "settings.font_hint": "缩放窗口中的全部内容。",
     "settings.zoom_hint2": "界面缩放：80–140 %。",
     "settings.about_text": "SiaAI-Status 通过 DeepSeek Harness 活动插件监视 DeepSeek，并在网络上发送两种状态之一：「工作中」或「未工作」。",
