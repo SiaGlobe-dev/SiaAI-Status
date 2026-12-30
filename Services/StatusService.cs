@@ -37,7 +37,13 @@ public sealed record StatusSnapshot(
     string Provider,
     string Model,
     string ProgramId,
-    string ProgramLabel);
+    string ProgramLabel,
+    string OpenCodeModel,
+    string OpenCodeProvider,
+    bool OpenCodeWorking,
+    string DeepSeekModel,
+    string DeepSeekProvider,
+    bool DeepSeekWorking);
 
 /// Одна служба на две роли.
 /// Источник: следит за DeepSeek и отправляет «Работает» / «Не работает» на приёмник.
@@ -84,6 +90,12 @@ public sealed class StatusService
     private string _model = "";
     private string _programId = "";
     private string _programLabel = "";
+    private string _openCodeModel = "";
+    private string _openCodeProvider = "";
+    private bool _openCodeWorking;
+    private string _deepSeekModel = "";
+    private string _deepSeekProvider = "";
+    private bool _deepSeekWorking;
     private string _lastIncomingIp = "";
     private DateTime _lastIncomingAt = DateTime.MinValue;
     private int _lastIncomingSourcePort;
@@ -110,7 +122,7 @@ public sealed class StatusService
             _agent = AgentCode;
             _detail = cfg.Mode == "receiver"
                 ? "ждём весть с источника"
-                : "проверяем DeepSeek";
+                : "проверяем OpenCode и DeepSeek Harness";
             _state = cfg.Mode == "receiver" ? "offline" : "off";
             _stateAt = DateTime.Now;
             _settledState = "";
@@ -121,12 +133,21 @@ public sealed class StatusService
             _model = "";
             _programId = "";
             _programLabel = "";
+            _openCodeModel = "";
+            _openCodeProvider = "";
+            _openCodeWorking = false;
+            _deepSeekModel = "";
+            _deepSeekProvider = "";
+            _deepSeekWorking = false;
         }
 
         _timer?.Dispose();
         var period = TimeSpan.FromSeconds(Math.Clamp(cfg.IntervalSec, 1, 600));
-        _timer = new Timer(_ => SafeTick(), null, TimeSpan.Zero, period);
-        Program.Log("служба: " + cfg.Mode + ", следим за DeepSeek, интервал " + cfg.IntervalSec + " с");
+        // Источнику даём короткую паузу на первый опрос OpenCode, чтобы не отправить
+        // ложное «Не работает» до того, как монитор успел прочитать активную сессию.
+        var due = cfg.Mode == "source" ? TimeSpan.FromMilliseconds(800) : TimeSpan.Zero;
+        _timer = new Timer(_ => SafeTick(), null, due, period);
+        Program.Log("служба: " + cfg.Mode + ", следим за OpenCode и DeepSeek Harness, интервал " + cfg.IntervalSec + " с");
         Changed?.Invoke();
     }
 
@@ -146,7 +167,9 @@ public sealed class StatusService
                 : 0;
             return new StatusSnapshot(
                 _cfg.Mode, _state, _detail, _stateAt, _lastFrom, _lastSend, _sendNote, _fromMachine, _cfg.IntervalSec, _resolved, _resolvedAt, _myExternal, _lastPull, _pullFrom, _agent, _lastTest, _testFrom, _lastTestText,
-                hold, _settledState, _holdPending, remain, _provider, _model, _programId, _programLabel);
+                hold, _settledState, _holdPending, remain, _provider, _model, _programId, _programLabel,
+                _openCodeModel, _openCodeProvider, _openCodeWorking,
+                _deepSeekModel, _deepSeekProvider, _deepSeekWorking);
         }
     }
 
@@ -180,6 +203,10 @@ public sealed class StatusService
         string state = "off", note = "", machine = "", external = "", message = "";
         string provider = "", model = "";
         string programId = "", programLabel = "";
+        string openCodeModel = "", openCodeProvider = "";
+        string deepSeekModel = "", deepSeekProvider = "";
+        bool openCodeWorking = false, deepSeekWorking = false;
+        bool hasLanes = false;
         var test = false;
         var minor = false;
         var protocol = 0;
@@ -197,6 +224,32 @@ public sealed class StatusService
             if (root.TryGetProperty("model", out var mv) && mv.ValueKind == JsonValueKind.String) model = (mv.GetString() ?? "").Trim();
             if (root.TryGetProperty("program", out var pg) && pg.ValueKind == JsonValueKind.String) programId = (pg.GetString() ?? "").Trim();
             if (root.TryGetProperty("program_label", out var pl) && pl.ValueKind == JsonValueKind.String) programLabel = (pl.GetString() ?? "").Trim();
+            if (root.TryGetProperty("opencode_model", out var om) && om.ValueKind == JsonValueKind.String)
+            {
+                openCodeModel = (om.GetString() ?? "").Trim();
+                hasLanes = true;
+            }
+            if (root.TryGetProperty("opencode_provider", out var op) && op.ValueKind == JsonValueKind.String)
+                openCodeProvider = (op.GetString() ?? "").Trim();
+            if (root.TryGetProperty("opencode_working", out var ow) &&
+                (ow.ValueKind == JsonValueKind.True || ow.ValueKind == JsonValueKind.False))
+            {
+                openCodeWorking = ow.GetBoolean();
+                hasLanes = true;
+            }
+            if (root.TryGetProperty("deepseek_model", out var dm) && dm.ValueKind == JsonValueKind.String)
+            {
+                deepSeekModel = (dm.GetString() ?? "").Trim();
+                hasLanes = true;
+            }
+            if (root.TryGetProperty("deepseek_provider", out var dp) && dp.ValueKind == JsonValueKind.String)
+                deepSeekProvider = (dp.GetString() ?? "").Trim();
+            if (root.TryGetProperty("deepseek_working", out var dw) &&
+                (dw.ValueKind == JsonValueKind.True || dw.ValueKind == JsonValueKind.False))
+            {
+                deepSeekWorking = dw.GetBoolean();
+                hasLanes = true;
+            }
             if (root.TryGetProperty("test", out var t) &&
                 (t.ValueKind == JsonValueKind.True || t.ValueKind == JsonValueKind.False))
             {
@@ -222,6 +275,21 @@ public sealed class StatusService
             programId = AgentChannel.DeepSeekHarnessId;
             programLabel = AgentChannel.DeepSeekHarnessLabel;
         }
+        if (!hasLanes)
+        {
+            if (programId == AgentChannel.OpenCodeId)
+            {
+                openCodeModel = model;
+                openCodeProvider = provider;
+                openCodeWorking = state == "working";
+            }
+            else
+            {
+                deepSeekModel = model;
+                deepSeekProvider = provider;
+                deepSeekWorking = state == "working";
+            }
+        }
         var changed = false;
         var beep = false;
         var autoProbe = false;
@@ -239,6 +307,12 @@ public sealed class StatusService
             _model = model;
             _programId = programId;
             _programLabel = programLabel;
+            _openCodeModel = openCodeModel;
+            _openCodeProvider = openCodeProvider;
+            _openCodeWorking = openCodeWorking;
+            _deepSeekModel = deepSeekModel;
+            _deepSeekProvider = deepSeekProvider;
+            _deepSeekWorking = deepSeekWorking;
             if (external.Length > 0) _sourceExternal = external;
 
             // После «Авто постановки» первая реальная весть источника служит подтверждением.
@@ -308,6 +382,8 @@ public sealed class StatusService
         string model;
         string programId;
         string programLabel;
+        string openCodeModel, openCodeProvider, deepSeekModel, deepSeekProvider;
+        bool openCodeWorking, deepSeekWorking;
         AppConfig cfg;
 
         lock (_sync)
@@ -320,10 +396,17 @@ public sealed class StatusService
             model = _model;
             programId = _programId;
             programLabel = _programLabel;
+            openCodeModel = _openCodeModel;
+            openCodeProvider = _openCodeProvider;
+            openCodeWorking = _openCodeWorking;
+            deepSeekModel = _deepSeekModel;
+            deepSeekProvider = _deepSeekProvider;
+            deepSeekWorking = _deepSeekWorking;
         }
 
         var text = string.IsNullOrWhiteSpace(message) ? DefaultTestMessage : message.Trim();
-        var result = SendToKnownPeer(machine, state, note, test ? text : "", test, false, out var target, provider, model, programId, programLabel);
+        var result = SendToKnownPeer(machine, state, note, test ? text : "", test, false, out var target, provider, model, programId, programLabel,
+            openCodeModel, openCodeProvider, openCodeWorking, deepSeekModel, deepSeekProvider, deepSeekWorking);
         if (target.Length == 0)
             return NetScan.HasAny(cfg.TrustedNetwork)
                 ? "приёмник в сети " + cfg.TrustedNetwork.Trim() + " не найден"
@@ -381,7 +464,9 @@ public sealed class StatusService
     /// Внешний дом нельзя терять только потому, что другой включённый адрес ответил.
     /// Если ни один из них не ответил, пробуем адрес, который сам забирал статус,
     /// и найденный в сети. Одинаковые нормализованные адреса не дублируются.
-    private string SendToKnownPeer(string machine, string state, string note, string message, bool test, bool minor, out string target, string provider, string model, string programId, string programLabel)
+    private string SendToKnownPeer(string machine, string state, string note, string message, bool test, bool minor, out string target, string provider, string model, string programId, string programLabel,
+        string openCodeModel = "", string openCodeProvider = "", bool openCodeWorking = false,
+        string deepSeekModel = "", string deepSeekProvider = "", bool deepSeekWorking = false)
     {
         AppConfig cfg;
         lock (_sync) cfg = _cfg;
@@ -415,7 +500,8 @@ public sealed class StatusService
             var failures = new List<string>();
             foreach (var url in manual)
             {
-                var result = Send(url, cfg.Port, machine, state, note, message, test, minor, provider, model, programId, programLabel);
+                var result = Send(url, cfg.Port, machine, state, note, message, test, minor, provider, model, programId, programLabel,
+                    openCodeModel, openCodeProvider, openCodeWorking, deepSeekModel, deepSeekProvider, deepSeekWorking);
                 if (!result.StartsWith("ok", StringComparison.Ordinal))
                 {
                     last = result;
@@ -453,7 +539,8 @@ public sealed class StatusService
         {
             // Включённые адреса таблицы и внешний адрес уже пробовали выше — не дублируем попытку.
             if (manual.Exists(x => string.Equals(x, url, StringComparison.OrdinalIgnoreCase))) continue;
-            last = Send(url, cfg.Port, machine, state, note, message, test, minor, provider, model, programId, programLabel);
+            last = Send(url, cfg.Port, machine, state, note, message, test, minor, provider, model, programId, programLabel,
+                openCodeModel, openCodeProvider, openCodeWorking, deepSeekModel, deepSeekProvider, deepSeekWorking);
             if (last.StartsWith("ok", StringComparison.Ordinal))
             {
                 target = url;
@@ -544,11 +631,30 @@ public sealed class StatusService
             return;
         }
 
-        // Источник: DeepSeek, без выбора помощника и без OpenCode.
-        // Только плагин активности (@local/dsh-activity-api, тот же GET /activity, что у виджета
-        // DshActivityWidget): busy=true — чат работает, busy=false — ход уже точно закрыт.
-        var probe = DeepSeekProbe.Read(cfg.DeepSeekActivityUrl, out var note, out var provider, out var model, out var programId, out var programLabel);
-        var next = AgentStatus.Code(probe);
+        // Первый опрос OpenCode мог ещё не завершиться: не шлём ложный статус,
+        // просто ждём следующий тик (он придёт через период интервала).
+        if (!OpenCodeActivityMonitor.Current.IsReady)
+        {
+            Changed?.Invoke();
+            return;
+        }
+
+        // Источник: DeepSeek Harness (плагин активности @local/dsh-activity-api, его настройки
+        // и механика не меняются) и OpenCode (официальный CLI/API через OpenCodeActivityMonitor).
+        // Общий статус «Работает», пока работает хотя бы один из двух помощников.
+        var deepSeekProbe = DeepSeekProbe.Read(cfg.DeepSeekActivityUrl, out var deepSeekNote, out var deepSeekReadProvider, out var deepSeekReadModel, out var deepSeekProgramId, out var deepSeekProgramLabel);
+        var deepSeekWorking = deepSeekProbe == AgentState.Working;
+        var openCode = OpenCodeActivityMonitor.Current.Snapshot;
+        var openCodeWorking = openCode.Working;
+        var anyWorking = deepSeekWorking || openCodeWorking;
+        var next = anyWorking
+            ? "working"
+            : (deepSeekProbe == AgentState.Finished || openCode.Finished ? "finished" : "idle");
+        var note = anyWorking ? "работает" : "не работает";
+        _ = deepSeekNote;
+        string provider, model, programId, programLabel;
+        string openCodeModel = openCode.Model, openCodeProvider = openCode.Provider;
+        string deepSeekModel = deepSeekReadModel, deepSeekProvider = deepSeekReadProvider;
         var flip = false;
         var eligible = AgentStatus.IsNotifyState(next);
         var holdSec = Math.Clamp(cfg.NotifyHoldSec, 0, 10);
@@ -587,20 +693,54 @@ public sealed class StatusService
             }
 
             _detail = note;
-            if (provider.Length > 0 || model.Length > 0)
+
+            // Правый канал — DeepSeek Harness (его provider/model приходят из плагина как раньше).
+            if (deepSeekReadProvider.Length > 0 || deepSeekReadModel.Length > 0)
             {
-                _provider = provider;
-                _model = model;
+                _deepSeekProvider = deepSeekReadProvider;
+                _deepSeekModel = deepSeekReadModel;
             }
+            _deepSeekWorking = deepSeekWorking;
+
+            // Левый канал — OpenCode: модель и состояние из служебного API CLI.
+            if (openCode.Model.Length > 0) _openCodeModel = openCode.Model;
+            if (openCode.Provider.Length > 0) _openCodeProvider = openCode.Provider;
+            _openCodeWorking = openCodeWorking;
+
+            // Совместимые поля «активная программа и модель» для сети и старого API.
+            if (openCodeWorking)
+            {
+                _provider = _openCodeProvider;
+                _model = _openCodeModel;
+                _programId = AgentChannel.OpenCodeId;
+                _programLabel = AgentChannel.OpenCodeLabel;
+            }
+            else if (deepSeekWorking)
+            {
+                _provider = _deepSeekProvider;
+                _model = _deepSeekModel;
+                if (deepSeekProgramId.Length > 0 || deepSeekProgramLabel.Length > 0)
+                {
+                    _programId = deepSeekProgramId;
+                    _programLabel = deepSeekProgramLabel;
+                }
+            }
+            else if (_deepSeekModel.Length > 0 || _deepSeekProvider.Length > 0)
+            {
+                _provider = _deepSeekProvider;
+                _model = _deepSeekModel;
+                _programId = AgentChannel.DeepSeekHarnessId;
+                _programLabel = AgentChannel.DeepSeekHarnessLabel;
+            }
+
             provider = _provider;
             model = _model;
-            if (programId.Length > 0 || programLabel.Length > 0)
-            {
-                _programId = programId;
-                _programLabel = programLabel;
-            }
             programId = _programId;
             programLabel = _programLabel;
+            openCodeModel = _openCodeModel;
+            openCodeProvider = _openCodeProvider;
+            deepSeekModel = _deepSeekModel;
+            deepSeekProvider = _deepSeekProvider;
 
             if (!eligible)
             {
@@ -635,7 +775,10 @@ public sealed class StatusService
 
         if (flip)
         {
-            Program.Log("источник: DeepSeek Harness — " + AgentStatus.Label(next));
+            var who = deepSeekWorking && openCodeWorking
+                ? "OpenCode и DeepSeek Harness"
+                : openCodeWorking ? "OpenCode" : deepSeekWorking ? "DeepSeek Harness" : "OpenCode и DeepSeek Harness";
+            Program.Log("источник: " + who + " — " + AgentStatus.Label(next));
         }
 
         if (!shouldSend)
@@ -651,7 +794,8 @@ public sealed class StatusService
             // Пробуем все известные адреса: заданный руками → сообщённый внешний → тот,
             // кто недавно сам забирал статус → найденный в сети. Старый адрес может молчать,
             // пока приёмник жив по другому, — тестовая кнопка обязана дойти.
-            var rawResult = SendToKnownPeer(cfg.Machine, next, note, "", false, sendMinor, out var target, provider, model, programId, programLabel);
+            var rawResult = SendToKnownPeer(cfg.Machine, next, note, "", false, sendMinor, out var target, provider, model, programId, programLabel,
+                openCodeModel, openCodeProvider, openCodeWorking, deepSeekModel, deepSeekProvider, deepSeekWorking);
             var autoProbeRequested = rawResult.EndsWith(AutoProbeMarker, StringComparison.Ordinal);
             var result = autoProbeRequested ? rawResult[..^AutoProbeMarker.Length] : rawResult;
             if (target.Length == 0)
@@ -710,7 +854,8 @@ public sealed class StatusService
                 var welcome = Localization.T("autoconf.probe_message");
                 foreach (var receiverUrl in target.Split(", ", StringSplitOptions.RemoveEmptyEntries))
                 {
-                    var follow = Send(receiverUrl, cfg.Port, cfg.Machine, next, note, welcome, true, false, provider, model, programId, programLabel);
+                    var follow = Send(receiverUrl, cfg.Port, cfg.Machine, next, note, welcome, true, false, provider, model, programId, programLabel,
+                        openCodeModel, openCodeProvider, openCodeWorking, deepSeekModel, deepSeekProvider, deepSeekWorking);
                     Program.Log("авто-постановка приёмника: " + (follow.StartsWith("ok", StringComparison.Ordinal)
                         ? "проверочное сообщение доставлено"
                         : "проверочное сообщение не доставлено: " + follow));
@@ -1009,7 +1154,9 @@ public sealed class StatusService
         }
     }
 
-    private static string Send(string url, int port, string machine, string state, string note, string message, bool test = false, bool minor = false, string provider = "", string model = "", string programId = "", string programLabel = "")
+    private static string Send(string url, int port, string machine, string state, string note, string message, bool test = false, bool minor = false, string provider = "", string model = "", string programId = "", string programLabel = "",
+        string openCodeModel = "", string openCodeProvider = "", bool openCodeWorking = false,
+        string deepSeekModel = "", string deepSeekProvider = "", bool deepSeekWorking = false)
     {
         if (string.IsNullOrWhiteSpace(url))
             return "адрес второй стороны не задан";
@@ -1032,6 +1179,12 @@ public sealed class StatusService
                 model,
                 program = programId,
                 program_label = programLabel,
+                opencode_model = openCodeModel,
+                opencode_provider = openCodeProvider,
+                opencode_working = openCodeWorking,
+                deepseek_model = deepSeekModel,
+                deepseek_provider = deepSeekProvider,
+                deepseek_working = deepSeekWorking,
                 test,
                 minor,
                 protocol = 2,

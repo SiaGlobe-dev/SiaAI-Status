@@ -16,14 +16,14 @@
     <AssemblyName>SiaAI-Status</AssemblyName>
     <RootNamespace>SiaAIStatus</RootNamespace>
     <Product>SiaAI-Status</Product>
-    <FileDescription>SiaAI-Status — статус DeepSeek: работает или нет; источник и приёмник в одной программе</FileDescription>
+    <FileDescription>SiaAI-Status — статус OpenCode и DeepSeek Harness: работает или нет; источник и приёмник в одной программе</FileDescription>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-    <Version>0.1.91</Version>
-    <FileVersion>0.1.91</FileVersion>
-    <AssemblyVersion>0.1.91</AssemblyVersion>
+    <Version>0.1.96</Version>
+    <FileVersion>0.1.96</FileVersion>
+    <AssemblyVersion>0.1.96</AssemblyVersion>
     <Company>SiaGlobe</Company>
   </PropertyGroup>
 

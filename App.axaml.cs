@@ -12,6 +12,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using SiaAIStatus.Services;
+using SiaAIStatus.ViewModels;
 using SiaGlobe.UI.Kit;
 using SiaGlobe.UI.Kit.Composition;
 using SiaGlobe.UI.Kit.Theming;
@@ -72,9 +73,11 @@ public partial class App : Application
         runtime.Changed += OnRuntimeChanged;
 
         // Настройки связи читаем один раз и отдаём службе до показа окна.
+        OpenCodeActivityMonitor.Current.Start();
         StatusService.Current.Start(cfg);
 
-        _window = new MainWindow(runtime, host);
+        var mainViewModel = new MainViewModel(runtime, Logger);
+        _window = new MainWindow(runtime, mainViewModel);
         host.UpdateCheckHandler = _window.CheckUpdatesFromHeader;
         var initialIcon = StatusIcon.Create("#64748B");
         _window.Icon = initialIcon;
@@ -119,6 +122,7 @@ public partial class App : Application
             if (_runtime is not null) _runtime.Changed -= OnRuntimeChanged;
             Localization.LanguageChanged -= OnLanguageChanged;
             StatusService.Current.Stop();
+            OpenCodeActivityMonitor.Current.Dispose();
             _tray?.Dispose();
             _tray = null;
         };

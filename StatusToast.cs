@@ -11,14 +11,13 @@ using SiaAIStatus.Services;
 
 namespace SiaAIStatus;
 
-/// Маленькое окно-плашка: выезжает снизу справа, когда статус изменился.
+/// Маленькое окно-плашка: выезжает у самого нижнего края экрана, когда статус изменился.
 /// Одна строка: слева только «Работает» / «Не работает», справа «Провайдер - Модель».
 /// Цвета, шрифт, скругление и толщина рамки берутся из активной темы программы.
 /// Живёт отдельно от главного окна, поэтому видно и тогда, когда окно спрятано в трей.
 public sealed class StatusToast : Window
 {
     private const double ToastWidth = 620;
-    private const double ToastHeight = 76;
 
     private readonly TextBlock _status = new();
     private readonly TextBlock _channel = new();
@@ -42,8 +41,9 @@ public sealed class StatusToast : Window
         CanResize = false;
         ShowInTaskbar = false;
         Topmost = true;
+        SizeToContent = SizeToContent.Height;
+        WindowStartupLocation = WindowStartupLocation.Manual;
         Width = ToastWidth;
-        Height = ToastHeight;
         Background = Brushes.Transparent;
         TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent };
 
@@ -67,7 +67,8 @@ public sealed class StatusToast : Window
         row.Children.Add(_status);
 
         _card.Child = row;
-        _card.Padding = new Thickness(18, 0, 18, 0);
+        // Высота идёт по строке шрифта: только небольшие внутренние поля и рамка темы.
+        _card.Padding = new Thickness(18, 2, 18, 2);
         _card.BorderThickness = new Thickness(2);
         _card.Background = new SolidColorBrush(Color.Parse("#0F172A"));
         Content = _card;
@@ -116,22 +117,29 @@ public sealed class StatusToast : Window
         catch { }
     }
 
-    /// <summary>Ядро сменило тему/шрифт — обновить оформление уже созданной плашки.</summary>
-    public void RefreshTheme() => ApplyTheme();
+    /// <summary>Ядро сменило тему/шрифт — обновить оформление и заново прижать к низу экрана.</summary>
+    public void RefreshTheme()
+    {
+        ApplyTheme();
+        if (IsVisible) Dispatcher.UIThread.Post(PlaceBottom, DispatcherPriority.Loaded);
+    }
 
-    /// <summary>Показать однострочную плашку: состояние слева, провайдер и модель справа.
-    /// Подробности, если они есть, остаются в подсказке и не раздувают окно.</summary>
-    public void ShowStatus(string status, string channel, bool working, string hint = "")
+    /// <summary>Показать однострочную плашку: состояние слева, провайдер и модель справа.</summary>
+    public void ShowStatus(string status, string channel, bool working)
     {
         _status.Text = status;
         _channel.Text = channel;
         _working = working;
         ApplyTheme();
-        ToolTip.SetTip(_card, string.IsNullOrWhiteSpace(hint) ? null : hint);
 
-        if (!IsVisible) Show();
-        // Как в SiaTaskRun: ждём фактическую раскладку окна и только потом ставим его по краю.
-        Dispatcher.UIThread.Post(PlaceBottomRight, DispatcherPriority.Loaded);
+        if (!IsVisible)
+        {
+            // До первого показа прячем окно ниже нижней кромки экрана, чтобы не мелькало поверх чата.
+            PrimeBelowBottom();
+            Show();
+        }
+        // После фактической раскладки знаем настоящую высоту строки и ставим плашку точно к низу.
+        Dispatcher.UIThread.Post(PlaceBottom, DispatcherPriority.Loaded);
         Activate();
 
         _hide.Stop();
@@ -139,20 +147,37 @@ public sealed class StatusToast : Window
         _hide.Start();
     }
 
-    private void PlaceBottomRight()
+    private (PixelRect area, double scaling) CurrentScreen()
     {
-        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary
+        var screen = Screens.Primary ?? Screens.ScreenFromWindow(this)
                      ?? (Screens.All.Count > 0 ? Screens.All[0] : null);
-        _area = screen?.WorkingArea ?? new PixelRect(0, 0, 1920, 1080);
-        var scaling = screen?.Scaling ?? 1.0;
+        return (screen?.Bounds ?? new PixelRect(0, 0, 1920, 1080), screen?.Scaling ?? 1.0);
+    }
+
+    private void PrimeBelowBottom()
+    {
+        var (area, scaling) = CurrentScreen();
         var widthDip = Bounds.Width > 1 ? Bounds.Width : Width;
-        var heightDip = Bounds.Height > 1 ? Bounds.Height : Height;
+        var widthPx = (int)Math.Ceiling(widthDip * scaling);
+        Position = new PixelPoint(
+            area.X + Math.Max(0, (area.Width - widthPx) / 2),
+            area.Y + area.Height);
+    }
+
+    private void PlaceBottom()
+    {
+        var (area, scaling) = CurrentScreen();
+        _area = area;
+        var widthDip = Bounds.Width > 1 ? Bounds.Width : Width;
+        var heightDip = Bounds.Height > 1 ? Bounds.Height : DesiredSize.Height;
+        if (double.IsNaN(heightDip) || heightDip <= 1) heightDip = 34;
         var widthPx = (int)Math.Ceiling(widthDip * scaling);
         var heightPx = (int)Math.Ceiling(heightDip * scaling);
-        var margin = (int)Math.Ceiling(16 * scaling);
 
-        _targetX = _area.X + _area.Width - widthPx - margin;
-        _targetY = _area.Y + _area.Height - heightPx - margin;
+        // Полный Bounds экрана, а не WorkingArea: плашка лежит у самой нижней кромки
+        // монитора, ниже окна DeepSeek Harness, и не перекрывает его строку ввода.
+        _targetX = _area.X + Math.Max(0, (_area.Width - widthPx) / 2);
+        _targetY = _area.Y + _area.Height - heightPx;
         _currentY = _targetY + SlidePixels;
         _step = 0;
         Position = new PixelPoint(_targetX, _currentY);

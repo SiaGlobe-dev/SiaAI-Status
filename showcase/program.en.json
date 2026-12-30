@@ -3,23 +3,23 @@
   "id": "SiaAI-Status",
   "lang": "en",
   "title": "SiaAI-Status — assistant status: work → home",
-  "summary": "A lightweight desktop app in two roles: at work it watches DeepSeek Harness through its activity plugin and sends the status, at home it displays it with sound and a toast. The screen shows a large Working or Not working state plus a two-line badge: the first line is the program name (DeepSeek Harness), the second is the model (deepseek-v4.1-flash). Badge colour only indicates the channel type. The look follows SiaGlobe.UI.Standard on SiaGlobe.UI.Kit: four themes (LUMA-1, VECTRA-9, KIBER-7, QUBIT-11), a shared shell header and native system settings window.",
+  "summary": "A lightweight desktop app in two roles: at work it watches OpenCode and DeepSeek Harness and sends the status, at home it displays it with sound and a toast. The status card shows a large Working or Not working state; on the left is an OpenCode badge with the model name, on the right a DeepSeek Harness badge with its model. The OpenCode badge is green while OpenCode works and red otherwise; the window and tray icon is also green while working and red when idle. The look follows SiaGlobe.UI.Standard on SiaGlobe.UI.Kit: four themes (LUMA-1, VECTRA-9, KIBER-7, QUBIT-11), language and theme dropdown lists in the header, the privacy eye on the right of the header and the native system settings window.",
   "description": [
     {
       "title": "What it is",
-      "text": "SiaAI-Status works in two roles with the same code: on the work PC it is the source that watches DeepSeek through the DeepSeek Harness activity plugin, and at home it is the receiver that shows the status, plays a short sound and slides in a toast when the state changes. Working means a chat turn is open; once the turn is closed it shows Not working."
+      "text": "SiaAI-Status works in two roles with the same code. On the work PC it is the source: it watches OpenCode through its official CLI/API (active session and model name) and DeepSeek Harness through its activity plugin. Working means a turn is active in at least one of them; when both have finished it shows Not working. At home it is the receiver: it shows the status, plays a short sound and slides in a toast when the state changes."
     },
     {
       "title": "Only what matters",
-      "text": "The status card shows a large Working while DeepSeek Harness is running a chat turn; Not working when the turn has stopped, the program is not running or the plugin does not answer. On the right is the active program and model badge. The program name comes from the activity source, not from the provider: the opencode-go gateway is a model provider, not the working OpenCode program. Badge colour only indicates the channel type: emerald local/free, orange paid, grey no signal."
+      "text": "The status card shows a large Working or Not working state. On the left is OpenCode and the active session model, for example OpenCode · deepseek-v4.1-flash; on the right is DeepSeek Harness and its model. Model names come from the service API and the activity plugin; chat text is never read or stored. The window and tray icon is green when the status is working and red when it is not."
     },
     {
       "title": "Stability timer",
       "text": "Some models pause and may briefly say Done before continuing. The app starts a timer: a notification is sent only when the status has held for the configured time (3 seconds by default, slider 0–10 s). If it changes earlier, the timer resets and the notification is not sent."
     },
     {
-      "title": "Working over the network",
-      "text": "Privacy is a core option: the canonical ICON-004-1 / ICON-004-2 button in the status card or the General settings checkbox hides addresses, names and ports in fields and journal."
+      "title": "Privacy and standard forms",
+      "text": "Language and theme are chosen from dropdown lists in the header. The privacy eye is the canonical ICON-004-1 / ICON-004-2 pair on the right of the header; it hides addresses, names and ports in fields and journal. The same Show sensitive data option is available in the native settings window."
     }
   ],
   "features": [
@@ -28,12 +28,12 @@
       "text": "The same executable acts as the work source and the home receiver; the role is chosen from a large ComboBox below the status card."
     },
     {
-      "title": "DeepSeek watch",
-      "text": "The source takes its state from the DeepSeek Harness activity plugin: a turn is open means Working, a closed turn means Not working."
+      "title": "OpenCode and DeepSeek Harness watch",
+      "text": "The source reads the active session and model of OpenCode through its official CLI/API, and the DeepSeek Harness state through its activity plugin. The shared status is Working while at least one assistant is working."
     },
     {
-      "title": "Status and program at a glance",
-      "text": "Working or Not working stays large on the card, in the tray and in the toast; the two-line badge next to it shows the program name DeepSeek Harness on top and the model below. Colour hints at the channel type without replacing the program name."
+      "title": "OpenCode on the left, DeepSeek Harness on the right",
+      "text": "The form has two badges with model names. The OpenCode badge is green while working and red when OpenCode has finished; the DeepSeek Harness badge stays on the right. The window and tray icon is green for Working and red for Not working."
     },
     {
       "title": "Smart 0–10 second timer",
@@ -45,7 +45,7 @@
     },
     {
       "title": "Addresses and paths kept private",
-      "text": "Network addresses, IPs and local paths in Settings are masked with asterisks or dots by default; the Show addresses toggle reveals them."
+      "text": "Network addresses, IPs and local paths in Settings are masked with asterisks by default; the header eye or the Show sensitive data checkbox reveals them."
     }
   ],
   "themes": [

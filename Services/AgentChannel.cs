@@ -21,6 +21,8 @@ public static class AgentChannel
 {
     public const string DeepSeekHarnessId = "deepseek-harness";
     public const string DeepSeekHarnessLabel = "DeepSeek Harness";
+    public const string OpenCodeId = "opencode";
+    public const string OpenCodeLabel = "OpenCode";
 
     public static bool IsLocalProvider(string? provider)
     {
@@ -51,6 +53,7 @@ public static class AgentChannel
         var id = (programId ?? "").Trim().ToLowerInvariant();
         var label = (programLabel ?? "").Trim();
         if (id == DeepSeekHarnessId) return DeepSeekHarnessLabel;
+        if (id == OpenCodeId) return OpenCodeLabel;
         return label.Length > 0 ? label : id;
     }
 

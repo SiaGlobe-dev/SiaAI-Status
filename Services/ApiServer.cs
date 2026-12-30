@@ -665,6 +665,12 @@ public static class ApiServer
                 + "\"model\":\"" + Esc(s.Model) + "\","
                 + "\"channel_kind\":\"" + channelKind + "\","
                 + "\"channel_label\":\"" + Esc(AgentChannel.Label(s.Provider, s.Model, s.ProgramId, s.ProgramLabel)) + "\","
+                + "\"opencode_working\":" + (s.OpenCodeWorking ? "true" : "false") + ","
+                + "\"opencode_model\":\"" + Esc(s.OpenCodeModel) + "\","
+                + "\"opencode_provider\":\"" + Esc(s.OpenCodeProvider) + "\","
+                + "\"deepseek_working\":" + (s.DeepSeekWorking ? "true" : "false") + ","
+                + "\"deepseek_model\":\"" + Esc(s.DeepSeekModel) + "\","
+                + "\"deepseek_provider\":\"" + Esc(s.DeepSeekProvider) + "\","
                + "\"port\":" + cfg.Port
                + "}";
     }
@@ -711,6 +717,8 @@ public static class ApiServer
         var code = AgentStatus.Code(state);
         var programId = activity.Ok ? AgentChannel.DeepSeekHarnessId : "";
         var programLabel = activity.Ok ? AgentChannel.DeepSeekHarnessLabel : "";
+        var openCode = OpenCodeActivityMonitor.Current.Snapshot;
+        var openCodeState = openCode.State; // off | idle | working | finished | error
 
         return "{"
                + "\"ok\":true,"
@@ -738,6 +746,16 @@ public static class ApiServer
                    ? "null"
                    : activity.LastBusyAt.Value.ToUnixTimeMilliseconds().ToString())
                + "}"
+               + "},"
+               + "{\"id\":\"opencode\",\"label\":\"OpenCode\",\"running\":" + (openCode.Available ? "true" : "false")
+               + ",\"working\":" + (openCode.Working ? "true" : "false")
+               + ",\"status\":\"" + Esc(Localization.T(openCode.Working ? "status.working" : "status.not_working")) + "\""
+               + ",\"state\":\"" + Esc(openCodeState) + "\""
+               + ",\"note\":\"" + Esc(openCode.Detail) + "\""
+               + ",\"provider\":\"" + Esc(openCode.Provider) + "\""
+               + ",\"model\":\"" + Esc(openCode.Model) + "\""
+               + ",\"program\":\"opencode\""
+               + ",\"program_label\":\"OpenCode\""
                + "}"
                + "]"
                + "}";
