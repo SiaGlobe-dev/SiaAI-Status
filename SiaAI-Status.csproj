@@ -21,9 +21,9 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
-    <Version>0.1.96</Version>
-    <FileVersion>0.1.96</FileVersion>
-    <AssemblyVersion>0.1.96</AssemblyVersion>
+    <Version>0.1.97</Version>
+    <FileVersion>0.1.97</FileVersion>
+    <AssemblyVersion>0.1.97</AssemblyVersion>
     <Company>SiaGlobe</Company>
   </PropertyGroup>
 

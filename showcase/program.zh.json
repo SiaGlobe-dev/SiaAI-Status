@@ -67,5 +67,7 @@
       "preview": "preview-settings.webp",
       "screen": "screen-settings.png"
     }
-  ]
+  ],
+  "repo": "https://github.com/SiaGlobe-dev/SiaAI-Status",
+  "releases_url": "https://github.com/SiaGlobe-dev/SiaAI-Status/releases"
 }
