@@ -509,12 +509,8 @@ public sealed class MainViewModel : ViewModelBase
         Say(Localization.T("log.cleared"));
     }
 
-    public string? CheckUpdatesFromHeader()
-    {
-        Say(Localization.T("source.update_checking"));
-        bool started = UpdateService.Start(silent: false, _log);
-        return started ? Localization.T("settings.update_started") : Localization.T("settings.update_missing");
-    }
+    internal IAppLogger UpdateLog => _log;
+    internal void AnnounceUpdateCheck() => Say(Localization.T("source.update_checking"));
 
     // ------------------------------------------------------------------ отрисовка состояния
     public void Refresh()

@@ -17,6 +17,7 @@ using SiaGlobe.UI.Kit;
 using SiaGlobe.UI.Kit.Controls;
 using SiaGlobe.UI.Kit.Icons;
 using SiaGlobe.UI.Kit.Theming;
+using SiaGlobe.UI.Kit.Updates;
 using SiaGlobe.UI.Kit.Windows;
 
 namespace SiaAIStatus;
@@ -658,7 +659,14 @@ public sealed class MainWindow : SiaShellWindow
         Focus();
     }
 
-    public string? CheckUpdatesFromHeader() => _vm.CheckUpdatesFromHeader();
+    public string? CheckUpdatesFromHeader()
+    {
+        _vm.AnnounceUpdateCheck();
+        SiaSetupLaunchResult launch = UpdateService.Start(silent: false, _vm.UpdateLog);
+        if (launch.Started) return Localization.T("settings.update_started");
+        _ = SiaUpdateNoticeWindow.ShowAsync(this, _runtime, launch);
+        return SiaUpdateNoticeWindow.Message(_runtime, launch);
+    }
 
     /// <summary>Применить актуальный режим приватности к полям и журналу после смены опции ядра.</summary>
     public void RefreshHideIp()
