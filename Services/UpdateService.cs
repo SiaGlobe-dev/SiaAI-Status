@@ -3,13 +3,13 @@ using SiaGlobe.UI.Kit.Updates;
 
 namespace SiaAIStatus.Services;
 
-/// <summary>Открывает именной SiaSetup-System-Utilities-SiaGlobe.exe из папки комплекта; сам ничего не скачивает.</summary>
+/// <summary>Открывает универсальный SiaSetup.exe из папки комплекта; сам ничего не скачивает.</summary>
 public static class UpdateService
 {
     public static SiaSetupLaunchResult Start(bool silent, IAppLogger? log = null)
     {
         _ = silent;
-        return SiaSetupLauncher.TryLaunch(AppContext.BaseDirectory, "SiaSetup-System-Utilities-SiaGlobe.exe",
+        return SiaSetupLauncher.TryLaunch(AppContext.BaseDirectory, "SiaSetup.exe",
             message => { if (message.StartsWith("запущен", StringComparison.Ordinal)) log?.Info(message); else log?.Warn(message); });
     }
 }
